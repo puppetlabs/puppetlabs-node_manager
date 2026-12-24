@@ -7,6 +7,7 @@ class Puppet::Util::Nc_https
                     else
                       "#{Puppet.settings['confdir']}/classifier.yaml"
                     end
+    @settings_file = settings_file
 
     begin
       nc_settings = YAML.load_file(settings_file)
@@ -24,8 +25,11 @@ class Puppet::Util::Nc_https
       end
       Puppet.debug("classifier_url: #{@classifier_url}")
 
+      # The CA is needed with either kind of authentication: it is what the
+      # classifier's server certificate is verified against.
+      @ca_certificate_path = nc_settings['localcacert'] || Puppet.settings['localcacert']
+
       unless @token && !@token.empty?
-        @ca_certificate_path = nc_settings['localcacert'] || Puppet.settings['localcacert']
         @certificate_path    = nc_settings['hostcert']    || Puppet.settings['hostcert']
         @private_key_path    = nc_settings['hostprivkey'] || Puppet.settings['hostprivkey']
       end
@@ -182,17 +186,23 @@ class Puppet::Util::Nc_https
     uri  = URI(url)
     http = Net::HTTP.new(uri.host, uri.port)
 
+    # Always verify the classifier's certificate against the CA, whichever
+    # way we authenticate. Without this a token could be sent to any host
+    # that answers on the classifier's address (MODULES-12109, CWE-295).
+    unless File.readable?(@ca_certificate_path.to_s)
+      raise("Cannot read CA certificate '#{@ca_certificate_path}' needed to verify the classifier at #{uri.host}. " \
+            "Set 'localcacert' in #{@settings_file} to the CA that signed the classifier's certificate.")
+    end
+    http.use_ssl     = true
+    http.ca_file     = @ca_certificate_path
+    http.verify_mode = OpenSSL::SSL::VERIFY_PEER
+
     if @token && !@token.empty?
       Puppet.debug('Using token authentication')
-      http.use_ssl     = true
-      http.verify_mode = OpenSSL::SSL::VERIFY_NONE
     else
       Puppet.debug('Using SSL authentication')
-      http.use_ssl     = true
       http.cert        = OpenSSL::X509::Certificate.new(File.read(@certificate_path))
       http.key         = OpenSSL::PKey::RSA.new(File.read(@private_key_path))
-      http.ca_file     = @ca_certificate_path
-      http.verify_mode = OpenSSL::SSL::VERIFY_CLIENT_ONCE
     end
 
     req              = Net::HTTP.const_get(method.capitalize).new(uri.request_uri)

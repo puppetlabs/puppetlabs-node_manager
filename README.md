@@ -47,15 +47,19 @@ Create a file at `/etc/puppetlabs/puppet/node_manager.yaml` in the following for
 ```
 server: master.puppetlabs.vm             # Defaults to $settings::server
 port: 4433                               # Defaults to 4433
+localcacert: /root/certs/ca.pem          # Defaults to $settings::localcacert
 # Supply certs
 hostcert: /root/certs/client.pem
 hostprivkey: /root/certs/client_key.pem
-localcacert: /root/certs/ca.pem
 # Or token
 token: AJLqDQxalbVSMWrZcX03aGtixvk_S2xGZfQizY9YvzVk
 ```
 
 _NOTE:_ The token will be favored if both SSL and a token is provided.
+
+_NOTE:_ The classifier's certificate is always verified against `localcacert`, with either kind of authentication.
+On a node whose Puppet CA signed the classifier's certificate, the default works. On any other remote client,
+set `localcacert` to that CA, or the connection is refused.
 
 ## Types
 

@@ -63,6 +63,8 @@ describe Puppet::Type.type(:node_group).provider(:https) do
 
     allow(File).to receive(:read).and_call_original
     allow(File).to receive(:read).with(%r{/dev/null/ssl/}).and_return('helloworld')
+    allow(File).to receive(:readable?).and_call_original
+    allow(File).to receive(:readable?).with(%r{/dev/null/ssl/}).and_return(true)
 
     allow(OpenSSL::X509::Certificate).to(receive(:new))
                                      .and_return(double('Certificate', save: true))
