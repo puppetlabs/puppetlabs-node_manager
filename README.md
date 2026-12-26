@@ -59,7 +59,8 @@ _NOTE:_ The token will be favored if both SSL and a token is provided.
 
 _NOTE:_ The classifier's certificate is always verified against `localcacert`, with either kind of authentication.
 On a node whose Puppet CA signed the classifier's certificate, the default works. On any other remote client,
-set `localcacert` to that CA, or the connection is refused.
+set `localcacert` to that CA, or the connection is refused. `server` must also be a name on the classifier's
+certificate, normally the primary's FQDN; an IP address is refused.
 
 ## Types
 
